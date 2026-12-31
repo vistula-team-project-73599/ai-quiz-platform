@@ -104,3 +104,21 @@ DELETE {{host}}/api/questions/2
 
 ### 16. Delete a quiz and all its questions (204)
 DELETE {{host}}/api/quizzes/2
+
+### ---------- Students: take a quiz with its access code ----------
+### Use the accessCode from GET {{host}}/api/quizzes/1
+
+### The quiz without the correct answers
+GET {{host}}/api/play/K7M2QX
+
+### Submit answers (option null = skipped) -> 201 with the score
+POST {{host}}/api/play/K7M2QX/attempts
+Content-Type: application/json
+
+{"studentName": "Anna Kowalska", "answers": [{"questionId": 1, "option": "A"}, {"questionId": 2, "option": null}]}
+
+### The result again
+GET {{host}}/api/attempts/1
+
+### Teacher: replace the access code (the old one stops working)
+POST {{host}}/api/quizzes/1/access-code
