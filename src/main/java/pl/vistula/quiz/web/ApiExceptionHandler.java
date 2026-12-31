@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import pl.vistula.quiz.ai.AiProviderException;
 import pl.vistula.quiz.ai.InvalidAiOutputException;
+import pl.vistula.quiz.play.BadRequestException;
+import pl.vistula.quiz.play.ConflictException;
 import pl.vistula.quiz.quiz.NotFoundException;
 
 import java.util.LinkedHashMap;
@@ -17,7 +19,7 @@ import java.util.Map;
 
 /**
  * One place that turns exceptions into JSON error responses:
- * 400 invalid input, 404 not found, 502 the AI provider failed or returned unusable output.
+ * 400 invalid input, 404 not found, 409 not possible in the current state, 502 the AI provider failed or returned unusable output.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -46,6 +48,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<Map<String, Object>> notFound(NotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error(HttpStatus.NOT_FOUND, ex.getMessage()));
+    }
+
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<Map<String, Object>> badRequest(BadRequestException ex) {
+        return ResponseEntity.badRequest().body(error(HttpStatus.BAD_REQUEST, ex.getMessage()));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> conflict(ConflictException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error(HttpStatus.CONFLICT, ex.getMessage()));
     }
 
     // 502 Bad Gateway: our server is fine, but the upstream server (the AI provider) failed

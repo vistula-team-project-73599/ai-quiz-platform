@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface QuizRepository extends JpaRepository<Quiz, Long> {
 
@@ -15,6 +16,13 @@ public interface QuizRepository extends JpaRepository<Quiz, Long> {
     List<Quiz> findByTopicContainingIgnoreCaseOrderByCreatedAtDesc(String topic);
 
     List<Quiz> findByDifficultyAndTopicContainingIgnoreCaseOrderByCreatedAtDesc(Difficulty difficulty, String topic);
+
+    // Access codes: students open a quiz by its code
+    Optional<Quiz> findByAccessCode(String accessCode);
+
+    boolean existsByAccessCode(String accessCode);
+
+    List<Quiz> findByAccessCodeIsNull();
 
     /** Result row of the statistics query below (an interface projection). */
     interface DifficultyStats {

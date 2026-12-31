@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Take a quiz – AI Quiz Platform</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <p><a href="index.html">← Teacher page</a></p>
+  <header>
+    <h1 id="title">Take a quiz</h1>
+    <p class="sub" id="meta">Enter the access code your teacher gave you.</p>
+  </header>
+
+  <div id="error-box" class="error-box" hidden></div>
+  <p id="status" role="status"></p>
+
+  <!-- Step 1: code and name -->
+  <form id="join-form" class="panel">
+    <h2>Join</h2>
+    <div class="row2">
+      <div>
+        <label for="code">Access code</label>
+        <input id="code" maxlength="8" autocomplete="off" placeholder="e.g. K7M2QX" required
+               style="text-transform: uppercase; letter-spacing: .15em">
+      </div>
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="100" placeholder="First and last name" required>
+      </div>
+    </div>
+    <div class="actions"><button class="primary" type="submit">Start quiz</button></div>
+  </form>
+
+  <!-- Step 2: answer the questions -->
+  <form id="answers-form" class="panel" hidden>
+    <div id="questions"></div>
+    <div class="actions">
+      <button class="primary" id="submit-btn" type="submit">Submit answers</button>
+      <span class="meta" id="progress"></span>
+    </div>
+  </form>
+
+  <!-- Step 3: the result -->
+  <section id="result" class="panel" hidden></section>
+</main>
+<script src="api.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const LETTERS = ["A", "B", "C", "D"];
+  const params = new URLSearchParams(location.search);
+  let quiz = null;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;   // textContent: never run data as HTML
+    return node;
+  }
+
+  function show(step) {
+    $("join-form").hidden = step !== "join";
+    $("answers-form").hidden = step !== "answer";
+    $("result").hidden = step !== "result";
+  }
+
+  // ---------- Step 1 ----------
+  $("join-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    hideError(); setStatus("");
+    const code = $("code").value.trim().toUpperCase();
+    try {
+      quiz = await api("GET", "/api/play/" + encodeURIComponent(code));
+      localStorage.setItem("studentName", $("name").value.trim());   // remembered for the next quiz
+      renderQuestions();
+      show("answer");
+    } catch (e) {
+      showError(e);
+    }
+  });
+
+  // ---------- Step 2 ----------
+  function renderQuestions() {
+    $("title").textContent = quiz.title;
+    $("meta").textContent = `${quiz.topic} · ${quiz.difficulty} · ${quiz.questions.length} questions · code ${quiz.accessCode}`;
+    const box = $("questions");
+    box.innerHTML = "";
+    for (const q of quiz.questions) {
+      const div = el("div", "question");
+      div.append(el("h2", "", `${q.position}. ${q.text}`));
+      const ul = el("ul", "options");
+      LETTERS.forEach((letter) => {
+        const li = el("li");
+        const label = el("label");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "q" + q.id;
+        radio.value = letter;
+        radio.addEventListener("change", updateProgress);
+        label.append(radio, el("span", "", `${letter}) ${q["option" + letter]}`));
+        li.append(label);
+        ul.append(li);
+      });
+      div.append(ul);
+      box.append(div);
+    }
+    updateProgress();
+  }
+
+  function chosenAnswers() {
+    return quiz.questions.map((q) => {
+      const checked = document.querySelector(`input[name="q${q.id}"]:checked`);
+      return { questionId: q.id, option: checked ? checked.value : null };
+    });
+  }
+
+  function updateProgress() {
+    const answered = chosenAnswers().filter((a) => a.option !== null).length;
+    const left = quiz.questions.length - answered;
+    $("progress").textContent = `Answered ${answered} of ${quiz.questions.length}` +
+      (left ? ` · unanswered questions count as wrong` : "");
+  }
+
+  $("answers-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    hideError();
+    const btn = $("submit-btn");
+    btn.disabled = true;
+    try {
+      const result = await api("POST", "/api/play/" + encodeURIComponent(quiz.accessCode) + "/attempts", {
+        studentName: $("name").value.trim(),
+        answers: chosenAnswers(),
+      });
+      history.replaceState(null, "", "play.html?attempt=" + result.attemptId);   // refresh keeps the result
+      renderResult(result);
+    } catch (e) {
+      showError(e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- Step 3 ----------
+  function renderResult(r) {
+    $("title").textContent = r.quizTitle;
+    $("meta").textContent = `${r.studentName} · submitted ${new Date(r.submittedAt).toLocaleString()}`;
+    const box = $("result");
+    box.innerHTML = "";
+
+    const score = el("div", "stats");
+    const big = el("div");
+    big.append(el("b", "", `${r.score} / ${r.total}`), document.createTextNode("correct"));
+    const pct = el("div");
+    pct.append(el("b", "", `${r.percent}%`), document.createTextNode("score"));
+    score.append(big, pct);
+    box.append(el("h2", "", "Your result"), score);
+
+    for (const a of r.answers) {
+      const div = el("div", "question");
+      div.append(el("h2", "", `${a.position}. ${a.text}`));
+      const verdict = a.correct ? "Correct" : (a.chosenOption ? "Wrong" : "Not answered");
+      div.append(el("p", a.correct ? "correct" : "wrong",
+        `${verdict} · your answer: ${a.chosenOption || "–"} · correct answer: ${a.correctOption}`));
+      if (a.explanation) div.append(el("p", "explanation", a.explanation));
+      box.append(div);
+    }
+
+    const again = el("p");
+    const link = el("a", "", "Take another quiz");
+    link.href = "play.html";
+    again.append(link);
+    box.append(again);
+    show("result");
+  }
+
+  // ---------- Start ----------
+  (async function init() {
+    $("name").value = localStorage.getItem("studentName") || "";
+    if (params.get("attempt")) {
+      try {
+        renderResult(await api("GET", "/api/attempts/" + encodeURIComponent(params.get("attempt"))));
+        return;
+      } catch (e) {
+        showError(e);
+      }
+    }
+    if (params.get("code")) $("code").value = params.get("code").toUpperCase();   // link shared by the teacher
+    show("join");
+    ($("code").value ? $("name") : $("code")).focus();
+  })();
+</script>
+</body>
+</html>

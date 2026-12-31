@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AI Quiz Generator</title>
+  <title>AI Quiz Platform</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main>
   <header>
-    <h1>AI Quiz Generator</h1>
-    <p class="sub">A15 – LLM-powered Java application · Students 73599 &amp; 74169 · Model: <span id="model">…</span></p>
+    <h1>AI Quiz Platform</h1>
+    <p class="sub">Semester project · Students 73599 &amp; 74169 · Model: <span id="model">…</span></p>
+    <p class="sub"><a href="play.html"><b>Students: take a quiz with an access code →</b></a></p>
   </header>
 
   <form id="generate-form" class="panel">
@@ -91,7 +92,7 @@
         link.textContent = q.title;
         const meta = document.createElement("div");
         meta.className = "meta";
-        meta.textContent = `${q.topic} · ${q.questionCount} questions · ${q.model} · ${new Date(q.createdAt).toLocaleString()}`;
+        meta.textContent = `${q.topic} · ${q.questionCount} questions · code ${q.accessCode} · ${q.model} · ${new Date(q.createdAt).toLocaleString()}`;
         left.append(link, meta);
         const badge = document.createElement("span");
         badge.className = "badge";

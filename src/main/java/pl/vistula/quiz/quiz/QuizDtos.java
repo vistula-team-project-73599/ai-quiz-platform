@@ -54,7 +54,7 @@ public final class QuizDtos {
     // ---------- responses ----------
 
     public record QuizSummary(Long id, String title, String topic, Difficulty difficulty,
-                              String model, Instant createdAt, int questionCount) {
+                              String model, Instant createdAt, int questionCount, String accessCode) {
     }
 
     public record QuestionResponse(Long id, int position, String text,
@@ -63,7 +63,8 @@ public final class QuizDtos {
     }
 
     public record QuizDetail(Long id, String title, String topic, Difficulty difficulty, String model,
-                             Instant createdAt, String rawResponse, List<QuestionResponse> questions) {
+                             Instant createdAt, String rawResponse, List<QuestionResponse> questions,
+                             String accessCode) {
     }
 
     public record DifficultyRow(String difficulty, long quizzes, long questions) {
@@ -76,7 +77,7 @@ public final class QuizDtos {
 
     static QuizSummary toSummary(Quiz q) {
         return new QuizSummary(q.getId(), q.getTitle(), q.getTopic(), q.getDifficulty(), q.getModel(),
-                q.getCreatedAt(), q.getQuestions().size());
+                q.getCreatedAt(), q.getQuestions().size(), q.getAccessCode());
     }
 
     static QuestionResponse toResponse(Question q) {
@@ -87,6 +88,6 @@ public final class QuizDtos {
     static QuizDetail toDetail(Quiz q) {
         return new QuizDetail(q.getId(), q.getTitle(), q.getTopic(), q.getDifficulty(), q.getModel(),
                 q.getCreatedAt(), q.getRawResponse(),
-                q.getQuestions().stream().map(QuizDtos::toResponse).toList());
+                q.getQuestions().stream().map(QuizDtos::toResponse).toList(), q.getAccessCode());
     }
 }

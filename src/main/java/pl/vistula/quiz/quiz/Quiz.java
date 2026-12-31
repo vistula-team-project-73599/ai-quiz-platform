@@ -40,6 +40,10 @@ public class Quiz {
     @Column(name = "created_at")
     private Instant createdAt;
 
+    // The code students type to take this quiz (unique, e.g. "K7M2QX")
+    @Column(name = "access_code")
+    private String accessCode;
+
     // mappedBy = the field in Question that holds the foreign key.
     // cascade + orphanRemoval: saving/deleting a quiz also saves/deletes its questions.
     @OneToMany(mappedBy = "quiz", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -56,6 +60,7 @@ public class Quiz {
         this.model = model;
         this.rawResponse = rawResponse;
         this.createdAt = Instant.now();
+        this.accessCode = AccessCodes.newCode();
     }
 
     /** Keeps both sides of the relationship in sync. */
@@ -76,4 +81,6 @@ public class Quiz {
     public String getRawResponse() { return rawResponse; }
     public Instant getCreatedAt() { return createdAt; }
     public List<Question> getQuestions() { return questions; }
+    public String getAccessCode() { return accessCode; }
+    public void setAccessCode(String accessCode) { this.accessCode = accessCode; }
 }
