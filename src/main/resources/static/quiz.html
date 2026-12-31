@@ -28,6 +28,7 @@
     <div class="actions">
       <button id="copy-link" type="button">Copy link</button>
       <button id="new-code" type="button">New code</button>
+      <a id="dashboard-link" href="#">Results dashboard</a>
       <span class="meta">A new code stops the old one from working.</span>
     </div>
   </section>
@@ -91,6 +92,7 @@
     $("access-code").textContent = code;
     $("share-link").textContent = url;
     $("share-link").href = url;
+    $("dashboard-link").href = "dashboard.html?quiz=" + quizId;
   }
 
   $("copy-link").addEventListener("click", async () => {

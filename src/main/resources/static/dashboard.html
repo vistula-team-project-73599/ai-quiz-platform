@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Results dashboard – AI Quiz Platform</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: .8rem; color: var(--muted); font-weight: 600; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    .bar { height: .5rem; background: var(--line); border-radius: 999px; overflow: hidden; min-width: 5rem; }
+    .bar span { display: block; height: 100%; background: var(--ok); }
+    .opt { display: inline-block; min-width: 2.6rem; }
+    .opt.right { color: var(--ok); font-weight: 700; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover td { background: var(--bg); }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="index.html">← All quizzes</a></p>
+  <header>
+    <h1 id="title">Results dashboard</h1>
+    <p class="sub" id="meta">How students did on each quiz. Click a quiz to see its details.</p>
+  </header>
+
+  <div id="error-box" class="error-box" hidden></div>
+  <p id="status" role="status"></p>
+
+  <!-- All quizzes -->
+  <section id="overview" class="panel">
+    <h2>Quizzes</h2>
+    <table>
+      <thead><tr><th>Quiz</th><th>Code</th><th class="num">Attempts</th><th class="num">Average</th></tr></thead>
+      <tbody id="overview-rows"></tbody>
+    </table>
+  </section>
+
+  <!-- One quiz -->
+  <div id="detail" hidden>
+    <section class="panel">
+      <div class="stats" id="summary"></div>
+      <div class="actions">
+        <a id="csv-link" href="#"><button type="button">Download results (CSV)</button></a>
+        <a id="quiz-link" href="#">Open the quiz</a>
+        <a href="dashboard.html">All quizzes</a>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Questions</h2>
+      <p class="meta" id="hardest"></p>
+      <table>
+        <thead><tr><th>#</th><th>Question</th><th>Correct answers</th><th>Chosen (correct option in green)</th></tr></thead>
+        <tbody id="question-rows"></tbody>
+      </table>
+    </section>
+
+    <div class="row2">
+      <section class="panel">
+        <h2>Top 5</h2>
+        <table>
+          <thead><tr><th>#</th><th>Student</th><th class="num">Score</th></tr></thead>
+          <tbody id="leaderboard-rows"></tbody>
+        </table>
+      </section>
+      <section class="panel">
+        <h2>All attempts</h2>
+        <table>
+          <thead><tr><th>Student</th><th class="num">Score</th><th>Submitted</th></tr></thead>
+          <tbody id="attempt-rows"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="api.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const quizId = new URLSearchParams(location.search).get("quiz");
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;   // textContent: never run data as HTML
+    return node;
+  }
+
+  function row(...cells) {
+    const tr = document.createElement("tr");
+    for (const c of cells) {
+      const td = c instanceof Node && c.nodeName === "TD" ? c : el("td", "", c instanceof Node ? null : c);
+      if (c instanceof Node && c.nodeName !== "TD") td.append(c);
+      tr.append(td);
+    }
+    return tr;
+  }
+
+  const pct = (v) => (v === null || v === undefined ? "–" : `${v}%`);
+  const numCell = (text) => el("td", "num", text);
+
+  function emptyRow(tbody, columns, text) {
+    const td = el("td", "meta", text);
+    td.colSpan = columns;
+    tbody.append(row(td));
+  }
+
+  // ---------- All quizzes ----------
+  async function loadOverview() {
+    const rows = $("overview-rows");
+    try {
+      const quizzes = await api("GET", "/api/dashboard");
+      rows.innerHTML = "";
+      if (!quizzes.length) emptyRow(rows, 4, "No quizzes yet.");
+      for (const q of quizzes) {
+        const tr = row(q.title, q.accessCode, numCell(q.attempts), numCell(pct(q.averagePercent)));
+        tr.className = "clickable";
+        tr.addEventListener("click", () => { location.href = "dashboard.html?quiz=" + q.quizId; });
+        rows.append(tr);
+      }
+    } catch (e) { showError(e); }
+  }
+
+  // ---------- One quiz ----------
+  async function loadQuiz(id) {
+    try {
+      const d = await api("GET", "/api/quizzes/" + encodeURIComponent(id) + "/dashboard");
+      $("overview").hidden = true;
+      $("detail").hidden = false;
+      $("title").textContent = d.title;
+      $("meta").textContent = `Access code ${d.accessCode} · results dashboard`;
+      $("csv-link").href = `/api/quizzes/${d.quizId}/results.csv`;
+      $("quiz-link").href = `quiz.html?id=${d.quizId}`;
+
+      const summary = $("summary");
+      summary.innerHTML = "";
+      const stat = (value, label) => { const div = el("div"); div.append(el("b", "", value), document.createTextNode(label)); summary.append(div); };
+      stat(d.attempts, "attempts");
+      stat(d.students, "students");
+      stat(pct(d.averagePercent), "average");
+      stat(pct(d.bestPercent), "best");
+      stat(pct(d.worstPercent), "lowest");
+
+      $("hardest").textContent = d.hardestQuestion
+        ? `Hardest question: #${d.hardestQuestion.position} (${d.hardestQuestion.correctRate}% correct)`
+        : "No answers yet. Share the access code with your students.";
+
+      const qRows = $("question-rows");
+      qRows.innerHTML = "";
+      for (const q of d.questions) {
+        const bar = el("div", "bar");
+        const fill = el("span");
+        fill.style.width = (q.correctRate || 0) + "%";
+        bar.append(fill);
+        const rate = el("div");
+        rate.append(el("div", "", q.correctRate === null ? "no answers" : `${q.correctRate}% (${q.correct}/${q.answers})`), bar);
+
+        const chosen = el("div");
+        for (const letter of ["A", "B", "C", "D"]) {
+          chosen.append(el("span", "opt" + (letter === q.correctOption ? " right" : ""), `${letter}: ${q.chosen[letter.toLowerCase()]}`));
+        }
+        chosen.append(el("span", "opt meta", `skipped: ${q.chosen.skipped}`));
+        qRows.append(row(String(q.position), q.text, rate, chosen));
+      }
+
+      const lRows = $("leaderboard-rows");
+      lRows.innerHTML = "";
+      if (!d.leaderboard.length) emptyRow(lRows, 3, "Nobody has taken this quiz yet.");
+      for (const l of d.leaderboard) lRows.append(row(String(l.rank), l.studentName, numCell(`${l.score}/${l.total} · ${l.percent}%`)));
+
+      const aRows = $("attempt-rows");
+      aRows.innerHTML = "";
+      if (!d.recentAttempts.length) emptyRow(aRows, 3, "No attempts yet.");
+      for (const a of d.recentAttempts) {
+        const link = el("a", "", a.studentName);
+        link.href = "play.html?attempt=" + a.attemptId;   // the student's answers, question by question
+        aRows.append(row(link, numCell(`${a.score}/${a.total} · ${a.percent}%`), new Date(a.submittedAt).toLocaleString()));
+      }
+    } catch (e) {
+      showError(e);
+    }
+  }
+
+  if (quizId) loadQuiz(quizId); else loadOverview();
+</script>
+</body>
+</html>
