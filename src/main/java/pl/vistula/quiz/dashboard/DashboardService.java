@@ -33,7 +33,7 @@ public class DashboardService {
     @Transactional(readOnly = true)
     public List<QuizOverview> overview() {
         return results.overview().stream()
-                .map(r -> new QuizOverview(toLong(r[0]), (String) r[1], (String) r[2], toLong(r[3]), toDouble(r[4])))
+                .map(r -> new QuizOverview(toLong(r[0]), text(r[1]), text(r[2]), toLong(r[3]), toDouble(r[4])))
                 .toList();
     }
 
@@ -58,7 +58,7 @@ public class DashboardService {
         List<LeaderboardRow> leaderboard = new java.util.ArrayList<>();
         for (int i = 0; i < top.size(); i++) {
             Object[] r = top.get(i);
-            leaderboard.add(new LeaderboardRow(i + 1, toLong(r[0]), (String) r[1], toInt(r[2]), toInt(r[3]),
+            leaderboard.add(new LeaderboardRow(i + 1, toLong(r[0]), text(r[1]), toInt(r[2]), toInt(r[3]),
                     toDouble(r[4])));
         }
 
@@ -97,7 +97,7 @@ public class DashboardService {
         long answers = toLong(r[4]);
         long correct = toLong(r[5]);
         Double rate = answers == 0 ? null : Math.round(correct * 1000.0 / answers) / 10.0;
-        return new QuestionStats(toLong(r[0]), toInt(r[1]), (String) r[2], (String) r[3], answers, correct, rate,
+        return new QuestionStats(toLong(r[0]), toInt(r[1]), text(r[2]), text(r[3]), answers, correct, rate,
                 new OptionCounts(toLong(r[6]), toLong(r[7]), toLong(r[8]), toLong(r[9]), toLong(r[10])));
     }
 
@@ -112,6 +112,11 @@ public class DashboardService {
         }
         boolean needsQuotes = value.contains(",") || value.contains("\"") || value.contains("\n");
         return needsQuotes ? "\"" + value.replace("\"", "\"\"") + "\"" : value;
+    }
+
+    // A one-letter column such as correct_option can come back as a Character, so text goes through toString()
+    private static String text(Object o) {
+        return o == null ? null : o.toString();
     }
 
     // SQL numbers come back as Long, Integer or BigDecimal depending on the database: convert them in one place
